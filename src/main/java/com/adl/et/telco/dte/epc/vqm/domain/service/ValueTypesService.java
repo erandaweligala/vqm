@@ -7,7 +7,6 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.AttributeValues;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.EnumValues;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.ProductSpecCharacteristicValue;
 import com.adl.et.telco.dte.epc.vqm.domain.service.utils.GetValueTypesMapping;
-import lombok.SneakyThrows;
 import org.apache.commons.text.WordUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -15,13 +14,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class ValueTypesService implements GetValueTypesInterface {
@@ -54,29 +54,36 @@ public class ValueTypesService implements GetValueTypesInterface {
         getQueryParams.put(AppConstants.SCHEMA_TYPE,schemaType);
         return getQueryParams;
     }
-    @SneakyThrows
     public List<ProductSpecCharacteristicValue> getSchemaValuesFromObjectType(String objectName){
         List<Map<String, Object>> valueType = getValueTypes("ValueType");
-        String name = URLDecoder.decode(objectName, "UTF-8");
+        String name = URLDecoder.decode(objectName, StandardCharsets.UTF_8);
         List<ProductSpecCharacteristicValue> productSpecCharacteristicValueList = new ArrayList<>();
         ProductSpecCharacteristicValue productSpecCharacteristicValue = new ProductSpecCharacteristicValue();
-        List<AttributeValues> attributeValueList = valueType.stream()
-                .filter(rs -> name.equalsIgnoreCase(rs.get("name").toString()))
-                .map(result -> {
-                    HashMap<String, Object> schema = (HashMap<String, Object>) result.get("schema");
-                    List<Map<String, Object>> properties = (List<Map<String, Object>>) schema.get("properties");
-
+        // flatMap directly instead of mapping to a list per match and flattening afterwards: one pass, no
+        // intermediate list per value type
+        List<AttributeValues> attributeValueList = new ArrayList<>();
+        if (Objects.nonNull(valueType)) {
+            attributeValueList = valueType.stream()
+                .filter(rs -> name.equalsIgnoreCase(String.valueOf(rs.get("name"))))
+                .<AttributeValues>flatMap(result -> {
+                    Map<String, Object> schema = (Map<String, Object>) result.get("schema");
+                    List<Map<String, Object>> properties = Objects.nonNull(schema)
+                            ? (List<Map<String, Object>>) schema.get("properties")
+                            : null;
+                    if (Objects.isNull(properties)) {
+                        return Stream.empty();
+                    }
                     return properties.stream()
+                            .filter(prop -> Objects.nonNull(prop.get("type")) && Objects.nonNull(prop.get("name")))
                             .map(prop -> {
                                 AttributeValues attributeValues = new AttributeValues();
                                 attributeValues.setValueType(WordUtils.capitalize(prop.get("type").toString()));
                                 attributeValues.setName(prop.get("name").toString());
                                 return attributeValues;
-                            })
-                            .collect(Collectors.toList());
+                            });
                 })
-                .flatMap(Collection::stream)
                 .collect(Collectors.toList());
+        }
 
         productSpecCharacteristicValue.setAttributeValues(attributeValueList);
         productSpecCharacteristicValue.setIsDefault(false);

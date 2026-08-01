@@ -6,7 +6,6 @@ import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.CheckUniqueNameService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.*;
 import com.adl.et.telco.dte.plugin.logging.services.LoggingUtils;
-import lombok.SneakyThrows;
 import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +31,6 @@ public class CheckUniqueNameServiceImpl implements CheckUniqueNameService {
 
     }
 
-    @SneakyThrows
     @Override
     public CheckUniqueNameWrapper checkUniqueName(String name, String type) {
         logger.info("Method execution started in checkUniqueName | name={} | type={}", name, type);
@@ -44,26 +42,43 @@ public class CheckUniqueNameServiceImpl implements CheckUniqueNameService {
         HashMap<String, Object> queryParams = new HashMap<>();
         queryParams.put(NAME, encodedName);
         queryParams.put(FIELDS, NAME_ID);
-        if (PRICE_PLAN_TEMPLATE.equals(type)) {
-            ProductOfferingPriceWrapper productOfferingPrice = adapterClientInterface.getProductOfferingPrice(new HashMap<>(), queryParams);
-            String count = productOfferingPrice.getCount();
-            checkUniqueNameResponse.setValue(Objects.nonNull(count) && Integer.parseInt(count) > 0);
-        } else if (PRODUCT_TEMPLATE.equals(type)) {
-            List<ProductTemplatesDto> productTemplates = adapterClientInterface.getProductTemplates(new HashMap<>(), queryParams, null);
-            checkUniqueNameResponse.setValue(Objects.nonNull(productTemplates) && !productTemplates.isEmpty());
-        } else if (PRODUCT_OFFERING.equals(type)){
-            List<ProductOfferingList> productOfferingList = adapterClientInterface.getProductOfferingList(new HashMap<>(), queryParams);
-            checkUniqueNameResponse.setValue(Objects.nonNull(productOfferingList) && !productOfferingList.isEmpty());
-        } else if (CATEGORY.equals(type)) {
-            List<Category> categoryList = adapterClientInterface.getCategory(new HashMap<>(), queryParams,null);
-            checkUniqueNameResponse.setValue(Objects.nonNull(categoryList) && !categoryList.isEmpty());
-        } else if(CATALOG.equals(type)){
-            CatalogInfoDtoWrapper catalogInfoDtoWrapper =adapterClientInterface.getCatalogInfoDto(new HashMap<>(), queryParams);
-            List<CatalogInfoDto> catalogInfoDtoList = catalogInfoDtoWrapper.getCatalogInfoList();
-            checkUniqueNameResponse.setValue(Objects.nonNull(catalogInfoDtoList) && !catalogInfoDtoList.isEmpty());
-        } else if (VALUE_TYPE.equals(type)) {
-            Object adapterServiceResponse = adapterClientInterface.getValueTypes(new HashMap<>(), queryParams);
-            checkUniqueNameResponse.setValue(Objects.nonNull(adapterServiceResponse) && !isEmptyList(adapterServiceResponse));
+        // switch over the type rather than a chain of equals: one dispatch instead of up to six comparisons
+        switch (Objects.nonNull(type) ? type : "") {
+            case PRICE_PLAN_TEMPLATE: {
+                ProductOfferingPriceWrapper productOfferingPrice = adapterClientInterface.getProductOfferingPrice(new HashMap<>(), queryParams);
+                String count = Objects.nonNull(productOfferingPrice) ? productOfferingPrice.getCount() : null;
+                checkUniqueNameResponse.setValue(Objects.nonNull(count) && Integer.parseInt(count) > 0);
+                break;
+            }
+            case PRODUCT_TEMPLATE: {
+                List<ProductTemplatesDto> productTemplates = adapterClientInterface.getProductTemplates(new HashMap<>(), queryParams, null);
+                checkUniqueNameResponse.setValue(Objects.nonNull(productTemplates) && !productTemplates.isEmpty());
+                break;
+            }
+            case PRODUCT_OFFERING: {
+                List<ProductOfferingList> productOfferingList = adapterClientInterface.getProductOfferingList(new HashMap<>(), queryParams);
+                checkUniqueNameResponse.setValue(Objects.nonNull(productOfferingList) && !productOfferingList.isEmpty());
+                break;
+            }
+            case CATEGORY: {
+                List<Category> categoryList = adapterClientInterface.getCategory(new HashMap<>(), queryParams, null);
+                checkUniqueNameResponse.setValue(Objects.nonNull(categoryList) && !categoryList.isEmpty());
+                break;
+            }
+            case CATALOG: {
+                CatalogInfoDtoWrapper catalogInfoDtoWrapper = adapterClientInterface.getCatalogInfoDto(new HashMap<>(), queryParams);
+                List<CatalogInfoDto> catalogInfoDtoList = Objects.nonNull(catalogInfoDtoWrapper) ? catalogInfoDtoWrapper.getCatalogInfoList() : null;
+                checkUniqueNameResponse.setValue(Objects.nonNull(catalogInfoDtoList) && !catalogInfoDtoList.isEmpty());
+                break;
+            }
+            case VALUE_TYPE: {
+                Object adapterServiceResponse = adapterClientInterface.getValueTypes(new HashMap<>(), queryParams);
+                checkUniqueNameResponse.setValue(Objects.nonNull(adapterServiceResponse) && !isEmptyList(adapterServiceResponse));
+                break;
+            }
+            default:
+                logger.warn("Unsupported type in checkUniqueName | type={}", type);
+                break;
         }
         checkUniqueNameWrapper.setExistValue(checkUniqueNameResponse);
         logger.info("Method execution completed in checkUniqueName | name={} | type={}", name, type);

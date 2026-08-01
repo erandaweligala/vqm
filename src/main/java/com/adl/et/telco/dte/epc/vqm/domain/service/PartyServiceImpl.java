@@ -1,13 +1,14 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
+import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
+import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.application.transport.response.RelatedPartyResponseWrapper;
 import com.adl.et.telco.dte.epc.vqm.application.transport.response.RelatedPartyWrapper;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.PartyService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.relatedParty.RelatedParty;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.relatedParty.RelatedPartyResponse;
-import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class PartyServiceImpl implements PartyService {
@@ -41,9 +43,13 @@ public class PartyServiceImpl implements PartyService {
     public RelatedPartyResponseWrapper getRelatedPartyMetaData(String offset, String limit,String name) {
         LOGGER.info("offset = {} | limit = {} getRelatedPartyMetaData Request Started Processing", offset, limit);
         RelatedPartyWrapper relatedPartyWrapper = adapterClientInterface.getRelatedParty(new HashMap<>(), getRelatedPartyQueryParams(offset, limit,name));
-        List<RelatedPartyResponse> relatedPartyResponseList = new ArrayList<>();
+        if (Objects.isNull(relatedPartyWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_RELATED_PARTY, ErrorConstants.ERROR_GETTING_RELATED_PARTY_CODE);
+        }
         List<RelatedParty> relatedParty = relatedPartyWrapper.getRelatedParty();
-        relatedParty.stream().map(rs -> {
+        List<RelatedPartyResponse> relatedPartyResponseList = Objects.isNull(relatedParty)
+                ? new ArrayList<>()
+                : relatedParty.stream().map(rs -> {
             RelatedPartyResponse relatedPartyResponse = new RelatedPartyResponse();
             relatedPartyResponse.setType(rs.getType());
             relatedPartyResponse.setHref(rs.getHref());
@@ -53,7 +59,7 @@ public class PartyServiceImpl implements PartyService {
 
 
             return relatedPartyResponse;
-        }).forEach(relatedPartyResponseList::add);
+        }).collect(Collectors.toList());
 
         RelatedPartyResponseWrapper relatedPartyResponseWrapper = new RelatedPartyResponseWrapper();
         relatedPartyResponseWrapper.setRelatedParty(relatedPartyResponseList);
@@ -73,7 +79,6 @@ public class PartyServiceImpl implements PartyService {
     }
 
 
-    @SneakyThrows
     private Map<String, Object> getRelatedPartyQueryParams(String offset, String limit, String name) {
         String decodedRelatedPartyName = "";
         Map<String, Object> getQueryParams = new HashMap<>();

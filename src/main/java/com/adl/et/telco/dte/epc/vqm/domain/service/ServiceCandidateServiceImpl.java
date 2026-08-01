@@ -6,11 +6,11 @@ import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ServiceCandidateService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.service_candidate.*;
-import lombok.SneakyThrows;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -29,7 +29,6 @@ public class ServiceCandidateServiceImpl implements ServiceCandidateService {
         this.adapterClientInterface = adapterClientInterface;
     }
 
-    @SneakyThrows
     public ServiceCandidateData getServiceCandidatesList(String offset, String limit,String specName,String specId,String fields){
 
         ServiceCandidateDTOWrapper serviceCandidateDTOWrapper= adapterClientInterface.getServiceCandidatesList(new HashMap<>(), getCandidateListQueryParams(offset, limit,specName, specId, fields));
@@ -37,13 +36,13 @@ public class ServiceCandidateServiceImpl implements ServiceCandidateService {
         ServiceCandidateData serviceCandidateData = new ServiceCandidateData();
 
 
-        if(Objects.nonNull(serviceCandidateDTOWrapper.getServiceCandidate()) ) {
+        if(Objects.nonNull(serviceCandidateDTOWrapper) && Objects.nonNull(serviceCandidateDTOWrapper.getServiceCandidate()) ) {
             serviceCandidateData.setServiceCandidates(serviceCandidateDTOWrapper.getServiceCandidate()
                     .stream()
                     .map(this::convertServiceSpecifications)
                     .collect(Collectors.toList()));
         }else {
-            throw new DomainException(ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND_ERROR_CODE, ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND);
+            throw new DomainException(ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND_MESSAGE, ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND_ERROR_CODE);
         }
 
         serviceCandidateData.setTotalCount(Integer.parseInt(serviceCandidateDTOWrapper.getTotalCount().toString()));
@@ -58,20 +57,21 @@ public class ServiceCandidateServiceImpl implements ServiceCandidateService {
         serviceSpecifications.setName(serviceSpecification.getName());
         serviceSpecifications.setLifecycleStatus(serviceSpecification.getLifecycleStatus());
         serviceSpecifications.setDescription(serviceSpecification.getDescription());
-        serviceSpecifications.setSpecificationName(serviceSpecification.getServiceSpecification().getName());
+        serviceSpecifications.setSpecificationName(Objects.nonNull(serviceSpecification.getServiceSpecification())
+                ? serviceSpecification.getServiceSpecification().getName()
+                : null);
         return serviceSpecifications;
     }
 
-    @SneakyThrows
     private Map<String, Object> getCandidateListQueryParams(String offset, String limit,String name,String specId, String queryParams) {
         String decodedSpecificationName = "";
         String decodedSpecificationId ="";
         Map<String, Object> getQueryParams = new HashMap<>();
         if (Objects.nonNull(name)) {
-            decodedSpecificationName = URLDecoder.decode(name, "UTF-8");
+            decodedSpecificationName = URLDecoder.decode(name, StandardCharsets.UTF_8);
         }
         if(Objects.nonNull(specId)){
-            decodedSpecificationId = URLDecoder.decode(specId,"UTF-8");
+            decodedSpecificationId = URLDecoder.decode(specId, StandardCharsets.UTF_8);
         }
         getQueryParams.put(AppConstants.SPECID,decodedSpecificationId);
         getQueryParams.put(AppConstants.SPEC_NAME, decodedSpecificationName);
@@ -82,23 +82,26 @@ public class ServiceCandidateServiceImpl implements ServiceCandidateService {
     }
 
 
-    @SneakyThrows
     public ServiceCandidateByIdWrapper getServiceCandidateById(String id){
 
         ServiceCandidateByIdDTO serviceCandidateByIdDTO = adapterClientInterface.getServiceCandidateById(Map.of("id", id),new HashMap<>());
 
+        if (Objects.isNull(serviceCandidateByIdDTO) || Objects.isNull(serviceCandidateByIdDTO.getServiceCandidate())) {
+            throw new DomainException(ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND_MESSAGE, ErrorConstants.SERVICE_CANDIDATE_NOT_FOUND_ERROR_CODE);
+        }
+        ServiceCandidateById candidate = serviceCandidateByIdDTO.getServiceCandidate();
 
         ServiceCandidateByIdWrapper serviceCandidateByIdWrapper = new ServiceCandidateByIdWrapper();
 
         ServiceCandidateById serviceCandidateById=new ServiceCandidateById();
-        serviceCandidateById.setId(serviceCandidateByIdDTO.getServiceCandidate().getId());
-        serviceCandidateById.setName(serviceCandidateByIdDTO.getServiceCandidate().getName());
-        serviceCandidateById.setDescription(serviceCandidateByIdDTO.getServiceCandidate().getDescription());
-        serviceCandidateById.setStatus(serviceCandidateByIdDTO.getServiceCandidate().getStatus());
-        serviceCandidateById.setVersion(serviceCandidateByIdDTO.getServiceCandidate().getVersion());
-        serviceCandidateById.setServiceSpecification((serviceCandidateByIdDTO.getServiceCandidate().getServiceSpecification()));
-        serviceCandidateById.setValidFor(serviceCandidateByIdDTO.getServiceCandidate().getValidFor());
-        serviceCandidateById.setCategory(serviceCandidateByIdDTO.getServiceCandidate().getCategory());
+        serviceCandidateById.setId(candidate.getId());
+        serviceCandidateById.setName(candidate.getName());
+        serviceCandidateById.setDescription(candidate.getDescription());
+        serviceCandidateById.setStatus(candidate.getStatus());
+        serviceCandidateById.setVersion(candidate.getVersion());
+        serviceCandidateById.setServiceSpecification(candidate.getServiceSpecification());
+        serviceCandidateById.setValidFor(candidate.getValidFor());
+        serviceCandidateById.setCategory(candidate.getCategory());
 
         serviceCandidateByIdWrapper.setServiceCandidate(serviceCandidateById);
 

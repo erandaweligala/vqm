@@ -64,11 +64,12 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
             displayInfo.setLocationY(displayInfoLocation.getLocationY());
             plaTemplateResponse.setDisplayInfo(displayInfo);
 
-            if (Objects.nonNull(plaTemplateById.getAlgorithm()) && Objects.nonNull(plaTemplateById.getAlgorithm().getBasicInformation())) {
-                plaTemplateResponse.setBasicInformation(setLocationBasicInfo(plaTemplateById.getAlgorithm().getBasicInformation(), locations));
+            Algorithm algorithm = plaTemplateById.getAlgorithm();
+            if (Objects.nonNull(algorithm) && Objects.nonNull(algorithm.getBasicInformation())) {
+                plaTemplateResponse.setBasicInformation(setLocationBasicInfo(algorithm.getBasicInformation(), locations));
             }
-            if (Objects.nonNull(plaTemplateById.getAlgorithm()) && Objects.nonNull(plaTemplateById.getAlgorithm().getMatrixPrice())) {
-                plaTemplateResponse.setMatrixPrice(setLocationMatrixPrice(plaTemplateById.getAlgorithm().getMatrixPrice(), locations));
+            if (Objects.nonNull(algorithm) && Objects.nonNull(algorithm.getMatrixPrice())) {
+                plaTemplateResponse.setMatrixPrice(setLocationMatrixPrice(algorithm.getMatrixPrice(), locations));
             }
         }
         LOGGER.info("id={} Method execution completed in getPLATemplateById", id);
@@ -78,8 +79,10 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
     List<BasicInformation> setLocationBasicInfo(List<BasicInformation> basicInformationList, List<Locations> algorithmBasicInfoLocations) {
         List<BasicInformation> basicInformationLocations = new ArrayList<>();
         if (Objects.nonNull(algorithmBasicInfoLocations) && Objects.nonNull(basicInformationList)) {
+            Map<String, Locations> locationsByNodeName = indexByNodeName(algorithmBasicInfoLocations);
+            Locations noLocation = new Locations();
             for (BasicInformation basicInformation : basicInformationList) {
-                Locations pricePlanTemplateLocations = algorithmBasicInfoLocations.stream().filter(rs -> Objects.equals(rs.getNodeName(), basicInformation.getCode())).findFirst().orElse(new Locations());
+                Locations pricePlanTemplateLocations = locationsByNodeName.getOrDefault(basicInformation.getCode(), noLocation);
                 BasicInformation basicInformation1 = new BasicInformation();
                 basicInformation1.setIsVisible(basicInformation.getIsVisible());
                 basicInformation1.setName(basicInformation.getName());
@@ -97,9 +100,11 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
     List<MatrixPrice> setLocationMatrixPrice(List<MatrixPrice> matrixPriceList, List<Locations> matrixPriceLocationList) {
         List<MatrixPrice> matrixPrices = new ArrayList<>();
         if (Objects.nonNull(matrixPriceLocationList) && Objects.nonNull(matrixPriceList)) {
+            Map<String, Locations> locationsByNodeName = indexByNodeName(matrixPriceLocationList);
+            Locations noLocation = new Locations();
             for (MatrixPrice matrixPrice : matrixPriceList) {
                 MatrixPrice matrixPrice1 = new MatrixPrice();
-                Locations pricePlanTemplateLocations = matrixPriceLocationList.stream().filter(rs -> Objects.equals(rs.getNodeName(), matrixPrice.getCode())).findFirst().orElse(new Locations());
+                Locations pricePlanTemplateLocations = locationsByNodeName.getOrDefault(matrixPrice.getCode(), noLocation);
                 matrixPrice1.setIsVisible(matrixPrice.getIsVisible());
                 matrixPrice1.setName(matrixPrice.getName());
                 matrixPrice1.setCode(matrixPrice.getCode());
@@ -117,8 +122,10 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
     List<BasicInformation> setMatrixBasicInformation(List<BasicInformation> basicInformationList, List<Locations> pricePlanTemplateLocationList) {
         List<BasicInformation> basicInformations = new ArrayList<>();
         if (Objects.nonNull(pricePlanTemplateLocationList) && Objects.nonNull(basicInformationList)) {
+            Map<String, Locations> locationsByNodeName = indexByNodeName(pricePlanTemplateLocationList);
+            Locations noLocation = new Locations();
             for (BasicInformation basicInformation : basicInformationList) {
-                Locations pricePlanTemplateLocations = pricePlanTemplateLocationList.stream().filter(rs -> Objects.equals(rs.getNodeName(), basicInformation.getCode())).findFirst().orElse(new Locations());
+                Locations pricePlanTemplateLocations = locationsByNodeName.getOrDefault(basicInformation.getCode(), noLocation);
                 BasicInformation basicInformation1 = new BasicInformation();
                 basicInformation1.setIsVisible(basicInformation.getIsVisible());
                 basicInformation1.setName(basicInformation.getName());
@@ -145,9 +152,13 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
     public PLAListResponse getPLAList(String id, String priceType, String name, String offset, String limit) {
         LOGGER.info("id={} | name={} | priceType={} Method execution started in getPLAList", id, name, priceType);
         ProductOfferingPriceWrapper response = adapterClientInterface.getProductOfferingPrice(new HashMap<>(), pricePlanQueryParams(id, priceType, name, offset, limit));
+        PLAListResponse plaListResponse = new PLAListResponse();
+        if (Objects.isNull(response)) {
+            LOGGER.warn("No product offering price returned by the adapter in getPLAList | id={} | name={} | priceType={}", id, name, priceType);
+            return plaListResponse;
+        }
         List<ProductOfferingPrice> productOfferingPrice = response.getProductOfferingPrices();
         List<ProductOfferingPriceList> productOfferingPriceLists;
-        PLAListResponse plaListResponse = new PLAListResponse();
         plaListResponse.setCount(response.getCount());
         if (Objects.nonNull(productOfferingPrice)) {
             productOfferingPriceLists = productOfferingPrice.stream().map(rs -> {
@@ -165,6 +176,24 @@ public class PricePlanTemplateServiceImpl implements PricePlanTemplateService {
 
         LOGGER.info("id={} | name={} | priceType={} Method execution completed in getPLAList", id, name, priceType);
         return plaListResponse;
+    }
+
+    /**
+     * Index locations by node name so that the callers below can resolve a node's location with a single
+     * lookup. They previously rescanned the whole location list once per element, which is quadratic on
+     * templates that carry many nodes.
+     *
+     * <p>The first entry for a node name wins, matching the {@code findFirst()} this replaces.</p>
+     *
+     * @param locations locations to index
+     * @return locations keyed by node name
+     */
+    private Map<String, Locations> indexByNodeName(List<Locations> locations) {
+        Map<String, Locations> locationsByNodeName = new HashMap<>();
+        for (Locations location : locations) {
+            locationsByNodeName.putIfAbsent(location.getNodeName(), location);
+        }
+        return locationsByNodeName;
     }
 
     private Map<String, Object> pricePlanQueryParams(String id, String priceType, String name, String offset, String limit) {

@@ -2,8 +2,9 @@ package com.adl.et.telco.dte.epc.vqm.domain.service;
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.CategoryService;
+import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
+import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.*;
-import lombok.SneakyThrows;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.util.Objects;
@@ -36,9 +37,12 @@ public class CategoryServiceImpl implements CategoryService {
      * @return The PricePlanMetaData object containing the retrieved price plan metadata
      */
 
-    @SneakyThrows
     public CategoryData getCategoryInfo(String offset, String limit, String id, String status) {
         CategoryInfoWrapper categoryInfo = adapterClientInterface.getCategoryInfo(new HashMap<>(), categoryInfoQueryParams(offset, limit, id, getCategoryFields));
+
+        if (Objects.isNull(categoryInfo) || Objects.isNull(categoryInfo.getCategoryInfo())) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_CATEGORY, ErrorConstants.ERROR_GETTING_CATEGORY_CODE);
+        }
 
         List<CategoryInformation> categoryInformationList = categoryInfo.getCategoryInfo().stream()
                 .filter(info -> status != null || (info.getLifecycleStatus() != null && info.getLifecycleStatus().equalsIgnoreCase(AppConstants.ACTIVE)))

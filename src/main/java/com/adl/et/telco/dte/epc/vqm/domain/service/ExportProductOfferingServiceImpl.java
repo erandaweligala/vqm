@@ -12,10 +12,11 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productoffering.ProductS
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productoffering.*;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.relatedParty.RelatedParty;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.servicespecification.ServiceSpecification;
+import com.adl.et.telco.dte.epc.vqm.domain.service.utils.AsyncResults;
 import com.adl.et.telco.dte.epc.vqm.external.impl.ResourceCandidateRepositoryImpl;
 import com.adl.et.telco.dte.plugin.logging.services.LoggingUtils;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.SneakyThrows;
 import org.apache.logging.log4j.util.Strings;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +54,6 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
         this.resourceCandidateRepositoryInterface = resourceCandidateRepositoryInterface;
     }
 
-    @SneakyThrows
     @Override
     public byte[] exportProductOffering(String offeringId, String name) {
         logger.info("Method execution started in exportProductOffering | offeringId={}", offeringId);
@@ -76,14 +76,14 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
         );
         logger.info("AsyncExecution completed");
         // convert completableFutures to productOfferingPriceInfo
-        List<ProductOfferingPriceInfo> productOfferingPrice = (List<ProductOfferingPriceInfo>) completableFutures[4].get();
+        List<ProductOfferingPriceInfo> productOfferingPrice = AsyncResults.resultOf(completableFutures[4]);
 
         // call algorithm
         List<String> algorithmIds = getAlgorithmIds(productOfferingPrice);
         List<ProductOfferingPrice> algorithms = getAlgorithms(algorithmIds);
 
         // convert completableFutures to ProductSpecificationDto
-        ProductSpecificationDto specification = (ProductSpecificationDto) completableFutures[5].get();
+        ProductSpecificationDto specification = AsyncResults.resultOf(completableFutures[5]);
 
         // call service specification
         List<String> serviceSpecificationIds = getServiceSpecificationId(Objects.nonNull(specification) ? specification.getServiceSpecification() : null);
@@ -96,10 +96,10 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
         // create export data model object
         ProductOfferingExportDataModel exportDataModel = new ProductOfferingExportDataModel();
         exportDataModel.setProductOffering(productOfferingById);
-        exportDataModel.setCategory((List<Category>) completableFutures[0].get());
-        exportDataModel.setValueType(completableFutures[1].get());
-        exportDataModel.setResourceCandidate((List<ResourceCandidate>) completableFutures[2].get());
-        exportDataModel.setServiceCandidate((List<ServiceCandidate>) completableFutures[3].get());
+        exportDataModel.setCategory(AsyncResults.resultOf(completableFutures[0]));
+        exportDataModel.setValueType(AsyncResults.resultOf(completableFutures[1]));
+        exportDataModel.setResourceCandidate(AsyncResults.resultOf(completableFutures[2]));
+        exportDataModel.setServiceCandidate(AsyncResults.resultOf(completableFutures[3]));
 
         exportDataModel.setProductOfferingPrice(productOfferingPrice);
         exportDataModel.setPLATemplate(algorithms);
@@ -108,7 +108,14 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
         exportDataModel.setRelatedParty(relatedParty);
 
         logger.info("Method execution completed in exportProductOffering | offeringId={}", offeringId);
-        return objectMapper.writeValueAsBytes(exportDataModel);
+        try {
+            return objectMapper.writeValueAsBytes(exportDataModel);
+        } catch (JsonProcessingException ex) {
+            // the serialized model is the response itself, so this cannot be recovered from — fail loudly
+            // with the offering that could not be written rather than letting an unlabelled checked
+            // exception escape an undeclaring signature
+            throw new IllegalStateException("Unable to serialize product offering export | offeringId=" + offeringId, ex);
+        }
     }
 
     private void filterAttachmentByName(String name, ProductOfferingInfo productOfferingById) {
@@ -169,26 +176,27 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
     }
 
     private List<RelatedParty> getRelatedParty(List<String> relatedPartyIds) {
-        String ids = String.join(DELIMITER, relatedPartyIds);
         if (!relatedPartyIds.isEmpty()) {
+            String ids = String.join(DELIMITER, relatedPartyIds);
             RelatedPartyWrapper relatedPartyWrapper = adapterClientInterface.getRelatedParty(
                     Collections.emptyMap(),
                     Collections.singletonMap(ID, ids)
             );
-            return relatedPartyWrapper.getRelatedParty();
+            return Objects.nonNull(relatedPartyWrapper) && Objects.nonNull(relatedPartyWrapper.getRelatedParty())
+                    ? relatedPartyWrapper.getRelatedParty()
+                    : Collections.emptyList();
         }
         return Collections.emptyList();
     }
 
     private List<String> getRelatedPartyIds(List<RelatedParty> relatedParties) {
-        List<String> ids = new ArrayList<>();
         if (Objects.nonNull(relatedParties)) {
             return relatedParties.stream()
                     .map(RelatedParty::getId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
         }
-        return ids;
+        return Collections.emptyList();
     }
 
     private List<ServiceSpecification> getServiceSpecification(List<String> serviceSpecification) {
@@ -227,26 +235,46 @@ public class ExportProductOfferingServiceImpl implements ExportProductOfferingSe
             HashMap<String, Object> queryParam = new HashMap<>();
             queryParam.put(ID, ids);
             ProductOfferingPriceWrapper productOfferingPrice = adapterClientInterface.getProductOfferingPrice(new HashMap<>(), queryParam);
-            return productOfferingPrice.getProductOfferingPrices();
+            return Objects.nonNull(productOfferingPrice) && Objects.nonNull(productOfferingPrice.getProductOfferingPrices())
+                    ? productOfferingPrice.getProductOfferingPrices()
+                    : Collections.emptyList();
         }
         return Collections.emptyList();
     }
 
-    @SneakyThrows
     private List<String> getAlgorithmIds(List<ProductOfferingPriceInfo> productOfferingPrice) {
         logger.info("getAlgorithmIds method started");
         List<String> ids = new ArrayList<>();
+        if (Objects.isNull(productOfferingPrice)) {
+            return ids;
+        }
         for (ProductOfferingPriceInfo priceInfo : productOfferingPrice) {
             List<PricingLogicAlgorithm> pricingLogicAlgorithm = priceInfo.getPricingLogicAlgorithm();
-            if (Objects.nonNull(pricingLogicAlgorithm)) {
+            if (Objects.nonNull(pricingLogicAlgorithm) && !pricingLogicAlgorithm.isEmpty()) {
                 ids.add(pricingLogicAlgorithm.get(0).getId());
             }
         }
         logger.info("getAlgorithmIds method completed");
         if (logger.isDebugEnabled() && !ids.isEmpty()) {
-            logger.debug("getAlgorithmIds method completed | ids={}", objectMapper.writeValueAsString(ids));
+            logger.debug("getAlgorithmIds method completed | ids={}", toJson(ids));
         }
         return ids;
+    }
+
+    /**
+     * Serialize a value for diagnostic logging. A logging concern must never fail the export it is
+     * describing, so a serialization failure is reported and the value's own representation is used instead.
+     *
+     * @param value value to serialize
+     * @return the JSON form of the value, or its {@code toString} form when it cannot be serialized
+     */
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException ex) {
+            logger.warn("Unable to serialize value for logging", ex);
+            return String.valueOf(value);
+        }
     }
 
     private List<ProductOfferingPriceInfo> getProductOfferingPrice(List<String> offeringPriceIds) {

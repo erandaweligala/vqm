@@ -15,7 +15,6 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productspec.ProductSpeci
 import com.adl.et.telco.dte.epc.vqm.domain.util.ProductSpecificationMappingUtils;
 import com.adl.et.telco.dte.epc.vqm.external.repository.ProductSpecificLocationRepositoryInterface;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.SneakyThrows;
 import org.apache.commons.text.WordUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -59,7 +58,6 @@ public class ProductSpecificationServiceImpl implements ProductSpecificationServ
      * @return the ProductSpecification object for the given ID and tenant ID
      */
     @Override
-    @SneakyThrows
     public ProductSpecification getProductSpecificationById(String id, String tenantId) {
         ProductSpecificationDto productSpecificationDto = adapterClientInterface.getProductSpecification(Map.of("id", id), new HashMap<>(), tenantId);
         return productSpecificationMapping(productSpecificationDto, language);
@@ -74,11 +72,20 @@ public class ProductSpecificationServiceImpl implements ProductSpecificationServ
      */
     ProductSpecification productSpecificationMapping(ProductSpecificationDto productSpecificationDto, List<String> language) {
         ProductSpecification productSpecification = new ProductSpecification();
+        if (Objects.isNull(productSpecificationDto)) {
+            LOGGER.warn("No product specification returned by the adapter");
+            productSpecification.setProductSpecCharacteristic(new ArrayList<>());
+            return productSpecification;
+        }
         productSpecification.setId(productSpecificationDto.getId());
 
         List<ProductSpecCharacteristic> transformedCharacteristics = new ArrayList<>();
 
-        productSpecificationDto.getProductSpecCharacteristic()
+        List<ProductSpecCharacteristicDto> characteristicDtos = Objects.nonNull(productSpecificationDto.getProductSpecCharacteristic())
+                ? productSpecificationDto.getProductSpecCharacteristic()
+                : new ArrayList<>();
+
+        characteristicDtos
                 .forEach(characteristicDto -> {
                     ProductSpecCharacteristic characteristic = new ProductSpecCharacteristic();
                     characteristic.setConfigurable(characteristicDto.isConfigurable());
@@ -121,8 +128,10 @@ public class ProductSpecificationServiceImpl implements ProductSpecificationServ
 
     List<ProductSpecCharacteristicValue> productSpecCharacteristicValueMapping(ProductSpecCharacteristicDto characteristicDto, List<ProductSpecCharacteristicValue> transformedValues, List<String> language, String charType) {
         List<ProductSpecCharacteristicValue> mappedValues = new ArrayList<>();
-        if (Objects.nonNull(characteristicDto)) {
-            mappedValues = characteristicDto.getProductSpecCharacteristicValue().parallelStream()
+        if (Objects.nonNull(characteristicDto) && Objects.nonNull(characteristicDto.getProductSpecCharacteristicValue())) {
+            // sequential: the per-element work is a handful of field copies, so splitting it across the common
+            // ForkJoinPool costs more than it saves and steals threads from concurrent requests
+            mappedValues = characteristicDto.getProductSpecCharacteristicValue().stream()
                     .map(valueDto -> {
                         ProductSpecCharacteristicValue value = new ProductSpecCharacteristicValue();
                         value.setIsDefault(valueDto.getIsDefault());
@@ -177,7 +186,6 @@ public class ProductSpecificationServiceImpl implements ProductSpecificationServ
     }
 
     @Override
-    @SneakyThrows
     public ProductSpecificationResponse getProductSpecificationTemplateById(String id) {
         com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productspec.ProductSpecification productSpecification = adapterClientInterface.getProductSpecificationTemplateById(Map.of("id", id));
         List<ProductSpecificLocation> locations = locationRepositoryInterface.findAllLocationsNative(id);
