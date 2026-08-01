@@ -1,0 +1,137 @@
+server:
+  port: 31411
+base-url:
+  context: /adl/et/telco/enterprise-product-catalog/vqm
+
+log:
+  identifierKey: UUID
+  isDebug: true
+info:
+  app:
+    name: pc-view-query-mgt
+    msName: pc-view-query-mgt
+com:
+  adl:
+    dte:
+      plugins:
+        logging:
+          enabled: true
+          level: DEBUG
+        rolling:
+          policy: size
+          size: 100000kb
+        alarming:
+          enabled: true
+        msstat:
+          enabled: true
+
+spring.datasource.url: jdbc:mysql://telcosql.cvzpr5ch3n3n.ap-southeast-1.rds.amazonaws.com/catalogmgt_middleware?createDatabaseIfNotExist=true&serverTimezone=UTC
+spring.datasource.username: adltelco
+spring.jpa.hibernate.ddl-auto: update
+spring.datasource.maxActive: 35
+spring.datasource.maxIdle: 10
+spring.datasource.maxWait: 10000
+spring.datasource.driverClassName: com.mysql.cj.jdbc.Driver
+spring.datasource.password: 3ConjXX92EAz
+
+
+rest.timeout.connection: 10000
+rest.timeout.request: 10000
+rest.socket.timeout: 10000
+rest.pool.maxTotal: 100
+rest.pool.defaultMax: 100
+rest.pool.validateAfterInactivity: 100
+rest.retry.enableHandler: true
+
+spring.data.mongodb:
+  database: productCatalogMiddlewareMgt
+  uri: mongodb://adltelco:3ConjXX92EAz@telco-ddb.cluster-cvzpr5ch3n3n.ap-southeast-1.docdb.amazonaws.com:27017/?replicaSet=rs0&readPreference=secondaryPreferred&retryWrites=false
+
+executor:
+  default:
+    timeout: 10000
+
+timeout:
+  mainCanvasMetaData: 5000
+  candidateMetaData: 5000
+  offerAvailability: 5000
+  productOfferingMetaData: 5000
+
+
+thread:
+  count:
+    dbapiexecutor: 50
+
+fields:
+  getCategories: "id,href,name,version"
+  getCategoriesInfo: "id,href,name,lifecycleStatus,description,version,@type,@baseType,validFor,subCategory"
+  getProductTemplates: "id,href,description,lifecycleStatus,name,version,serviceSpecification,resourceSpecification,productSpecCharacteristic"
+  getProductOffering: "id,name,href,priceType,description,@type,@baseType"
+  getServiceCandidate: "id,description,lifecycleStatus,name,version,href,@type,baseType"
+  getResourceCandidate: "id,description,lifecycleStatus,name,version"
+  getProductOfferingList: "id,href,name,description,version"
+  singleProductOfferingList: "id,href,name,description,version,isBundle,lifecycleStatus"
+  searchProductOffering: "lifecycleStatus,name,description,id,version,category,isBundle,productSpecification"
+  getPlaces: "id,description,lifecycleStatus,name,version"
+  getChannels: "id,description,lifecycleStatus,name,version"
+  getMarketSegments: "id,description,lifecycleStatus,name,version"
+  getPricePlanByPlanName: "id,href,description,name,priceType,pricingLogicAlgorithm"
+  getCatalogInfo: "id,name,catalogType,lifecycleStatus,validFor,relatedParty,category,description,role"
+  getServiceSpecification: "id,name,href,description,version,validFor,lifecycleStatus,%40baseType,%40schemaLocation,%40type,specCharacteristic,serviceSpecRelationship"
+  getResourceSpecification: "id,name,href,description,version,%40baseType,%40schemaLocation,%40type"
+  getAttachOfferingList: "id,href,name,description,productOfferingPrice"
+  getRelatedParty: "id,formattedName,href,description,familyName,givenName,version,@type,@baseType"
+  getServiceCandidateList: "id,name,description,lifecycleStatus,serviceSpecification"
+  getProductSpecFields: "id,name,description,href,%40type,%40baseType"
+
+
+get:
+  productTemplates:
+    baseType: productTemplates
+    schemaLocation: null
+    type: productTemplates
+  getProductSpecFields: "id,name,description,href,%40type,%40baseType"
+
+excludingCharTypes: Provision, Workflow
+
+language: English, Sinhala, Tamil
+
+adapter.ms.getCategory.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getCategory
+adapter.ms.getCategoryInfo.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getCategory
+adapter.ms.getProductTemplates.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/mainCanvasMetaData/getProductTemplates
+adapter.ms.getProductOfferingPrice.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/rateTypeMetaData/getProductOfferingPrice
+adapter.ms.getServiceCandidate.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/candidateMetaData/getServiceCandidate
+adapter.ms.getServiceCandidatesList.url: ${adapter.base_url}/adl/et/telco/dte/epc/api/adpter/getServiceCandidateList
+adapter.ms.getServiceCandidateById.url: ${adapter.base_url}/adl/et/telco/dte/epc/api/adpter/getServiceCandidateCandidate/{id}
+
+adapter.ms.getPlaces.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/offerAvailability/getPlace
+adapter.ms.getChannels.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/offerAvailability/getChannel
+adapter.ms.getMarketSegments.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/offerAvailability/getMarketSegment
+adapter.ms.getProductOffering.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProduct-offerings
+adapter.ms.getProductOfferingList.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProductOfferingList
+adapter.ms.getProductOfferingById.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/productOffering/{id}
+
+adapter.ms.getAttachOfferingList.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getAttachOfferingList
+adapter.ms.getCatalogInfo.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getCatalogInfo
+adapter.ms.getResourceCandidate.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/candidateMetaData/getResourceCandidate
+adapter.ms.getProductSpecification.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProductSpecificationById/{id}
+adapter.ms.getPricePlanInfo.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getPricePlanInfo/{id}
+
+adapter.ms.searchPricePlanInfo.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getPricePlanInfoByPlanName
+adapter.ms.getProductOfferingPriceById.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProductOfferingPriceById/{id}
+adapter.ms.getServiceSpecifications.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getServiceSpecifications
+adapter.ms.getResourceSpecifications.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getResourceSpecifications
+adapter.ms.getRelatedPartyMetaData.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getRelatedPartyMetaData
+adapter.ms.getProductSpecificationById.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProductSpecificationById/{id}
+adapter.ms.getProductTemplatesSpec.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/getProductSpecifications
+
+adapter.ms.getValueTypes.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/schema/value-type
+adapter.ms.getResourceCandidateInfo.url: ${adapter.base_url}/adl/et/telco/dte/epc/api/adpter/getResourceCandidateInfo
+
+file:
+  upload:
+    directory:
+    timeout: 5000
+
+adapter.ms.getProcessById.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/wrf/process/{processId}
+adapter.ms.getAllProcess.url: http://epc-adapter-service-service.epc.svc.cluster.local:31412/adl/et/telco/dte/epc/api/adpter/wrf/getAllProcess
