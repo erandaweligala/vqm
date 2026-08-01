@@ -1,6 +1,8 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
+import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
+import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ResourceCategoryService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.resourcecategory.*;
@@ -27,6 +29,10 @@ public class ResourceCategoryServiceImpl implements ResourceCategoryService {
 
         ResourceCategoryInfoWrapper resourceCategoryInfoWrapper =
                 adapterClientInterface.getResourceCategoryInfo(new HashMap<>(), getResourceCategoryQueryParams(offset, limit));
+
+        if (Objects.isNull(resourceCategoryInfoWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_CATEGORY, ErrorConstants.ERROR_GETTING_CATEGORY_CODE);
+        }
 
         List<ResourceCategoryInfoDTO> resourceCategoryInfoDTOList = new ArrayList<>();
 
@@ -55,6 +61,10 @@ public class ResourceCategoryServiceImpl implements ResourceCategoryService {
 
         ResourceCategoryByIdWrapper resourceCategoryByIdWrapper =
                 adapterClientInterface.getResourceCategoryById(getResourceCategoryByIdPathParams(id),new HashMap<>());
+
+        if (Objects.isNull(resourceCategoryByIdWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_CATEGORY, ErrorConstants.ERROR_GETTING_CATEGORY_CODE);
+        }
 
         ResourceCategoryByIdResponse resourceCategoryByIdResponse = new ResourceCategoryByIdResponse();
         resourceCategoryByIdResponse.setResourceCategory(resourceCategoryByIdWrapper.getResourceCategory());

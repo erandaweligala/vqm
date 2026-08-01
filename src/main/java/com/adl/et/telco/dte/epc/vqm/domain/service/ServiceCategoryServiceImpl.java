@@ -1,6 +1,8 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
+import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
+import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ServiceCategoryService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.servicecategory.ServiceCategoryByIdResponse;
@@ -30,6 +32,10 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
         ServiceCategoryInfoWrapper serviceCategoryInfoWrapper =
                 adapterClientInterface.getServiceCategoryInfo(new HashMap<>(), getServiceCategoryQueryParams(offset, limit));
 
+        if (Objects.isNull(serviceCategoryInfoWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_CATEGORY, ErrorConstants.ERROR_GETTING_CATEGORY_CODE);
+        }
+
         ServiceCategoryInfoResponse serviceCategoryInfoResponse = new ServiceCategoryInfoResponse();
         serviceCategoryInfoResponse.setResourceCategoryList(serviceCategoryInfoWrapper.getServiceCategory());
         serviceCategoryInfoResponse.setTotalCount(Integer.parseInt(serviceCategoryInfoWrapper.getTotalCount()));
@@ -41,6 +47,10 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
 
         ServiceCategoryByIdWrapper serviceCategoryByIdWrapper =
                 adapterClientInterface.getServiceCategoryById(getServiceCategoryByIdPathParams(id),new HashMap<>());
+
+        if (Objects.isNull(serviceCategoryByIdWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_CATEGORY, ErrorConstants.ERROR_GETTING_CATEGORY_CODE);
+        }
 
         ServiceCategoryByIdResponse serviceCategoryByIdResponse = new ServiceCategoryByIdResponse();
         serviceCategoryByIdResponse.setServiceCategory(serviceCategoryByIdWrapper.getServiceCategory());

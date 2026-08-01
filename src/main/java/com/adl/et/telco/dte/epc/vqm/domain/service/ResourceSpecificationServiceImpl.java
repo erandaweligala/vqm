@@ -1,6 +1,8 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
+import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
+import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ResourceSpecificationService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.ResourceSpecificationByIdWrapper;
@@ -35,6 +37,10 @@ public class ResourceSpecificationServiceImpl implements ResourceSpecificationSe
         ResourceSpecificationWrapper resourceSpecificationDtoWrapper =
                 adapterClientInterface.getResourceSpecification(new HashMap<>(), getResourceSpecificationQueryParams(offset, limit));
 
+        if (Objects.isNull(resourceSpecificationDtoWrapper)) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_RESOURCE_SPECIFICATION, ErrorConstants.ERROR_GETTING_RESOURCE_SPECIFICATION_CODE);
+        }
+
         List<ResourceSpecificationResponseDto> resourceSpecificationResponseDtoList = new ArrayList<>();
 
         if(Objects.nonNull(resourceSpecificationDtoWrapper.getResourceSpecification())){
@@ -47,7 +53,7 @@ public class ResourceSpecificationServiceImpl implements ResourceSpecificationSe
                         resourceSpecificationResponseDto.setDescription(resourceSpecificationDto.getDescription());
                         resourceSpecificationResponseDto.setStatus(resourceSpecificationDto.getLifecycleStatus());
                         resourceSpecificationResponseDto.setValidFor(resourceSpecificationDto.getValidFor());
-                        if (Objects.nonNull(resourceSpecificationDto.getRelatedParty())) {
+                        if (Objects.nonNull(resourceSpecificationDto.getRelatedParty()) && !resourceSpecificationDto.getRelatedParty().isEmpty()) {
                             resourceSpecificationResponseDto.setRole(resourceSpecificationDto.getRelatedParty().get(0).getRole());
                         }
                         return resourceSpecificationResponseDto;
@@ -69,23 +75,28 @@ public class ResourceSpecificationServiceImpl implements ResourceSpecificationSe
         ResourceSpecificationByIdWrapper resourceSpecificationByIdWrapper =
                 adapterClientInterface.getResourceSpecificationById(getResourceSpecificationByIdPathParams(id),new HashMap<>());
 
+        if (Objects.isNull(resourceSpecificationByIdWrapper) || Objects.isNull(resourceSpecificationByIdWrapper.getResourceSpecification())) {
+            throw new DomainException(ErrorConstants.ERROR_GETTING_RESOURCE_SPECIFICATION_BY_ID, ErrorConstants.ERROR_GETTING_RESOURCE_SPECIFICATION_CODE);
+        }
+        GetResourceSpecificationByIdDto resourceSpecification = resourceSpecificationByIdWrapper.getResourceSpecification();
+
         ResourceSpecificationByIdResponseDto resourceSpecificationByIdResponseDto = new ResourceSpecificationByIdResponseDto();
 
-        resourceSpecificationByIdResponseDto.setId(resourceSpecificationByIdWrapper.getResourceSpecification().getId());
-        resourceSpecificationByIdResponseDto.setHref(resourceSpecificationByIdWrapper.getResourceSpecification().getHref());
-        resourceSpecificationByIdResponseDto.setName(resourceSpecificationByIdWrapper.getResourceSpecification().getName());
-        resourceSpecificationByIdResponseDto.setDescription(resourceSpecificationByIdWrapper.getResourceSpecification().getDescription());
-        resourceSpecificationByIdResponseDto.setCategory(resourceSpecificationByIdWrapper.getResourceSpecification().getCategory());
-        resourceSpecificationByIdResponseDto.setLifecycleStatus(resourceSpecificationByIdWrapper.getResourceSpecification().getLifecycleStatus());
-        resourceSpecificationByIdResponseDto.setValidFor(resourceSpecificationByIdWrapper.getResourceSpecification().getValidFor());
+        resourceSpecificationByIdResponseDto.setId(resourceSpecification.getId());
+        resourceSpecificationByIdResponseDto.setHref(resourceSpecification.getHref());
+        resourceSpecificationByIdResponseDto.setName(resourceSpecification.getName());
+        resourceSpecificationByIdResponseDto.setDescription(resourceSpecification.getDescription());
+        resourceSpecificationByIdResponseDto.setCategory(resourceSpecification.getCategory());
+        resourceSpecificationByIdResponseDto.setLifecycleStatus(resourceSpecification.getLifecycleStatus());
+        resourceSpecificationByIdResponseDto.setValidFor(resourceSpecification.getValidFor());
 
-        if (Objects.nonNull(resourceSpecificationByIdWrapper.getResourceSpecification().getResourceSpecRelationship()) &&
-                !resourceSpecificationByIdWrapper.getResourceSpecification().getResourceSpecRelationship().isEmpty()) {
+        if (Objects.nonNull(resourceSpecification.getResourceSpecRelationship()) &&
+                !resourceSpecification.getResourceSpecRelationship().isEmpty()) {
 
-            resourceSpecificationByIdResponseDto.setResourceSpecRelationship(resourceSpecificationByIdWrapper.getResourceSpecification().getResourceSpecRelationship().get(0));
+            resourceSpecificationByIdResponseDto.setResourceSpecRelationship(resourceSpecification.getResourceSpecRelationship().get(0));
         }
 
-        resourceSpecificationByIdResponseDto.setResourceSpecCharacteristic(resourceSpecificationByIdWrapper.getResourceSpecification().getResourceSpecCharacteristic());
+        resourceSpecificationByIdResponseDto.setResourceSpecCharacteristic(resourceSpecification.getResourceSpecCharacteristic());
 
         ResourceSpecificationByIdResponse resourceSpecificationByIdResponse = new ResourceSpecificationByIdResponse();
         resourceSpecificationByIdResponse.setResourceSpecification(resourceSpecificationByIdResponseDto);

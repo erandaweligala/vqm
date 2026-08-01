@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.Arrays;
+import java.util.Objects;
 
 import static com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants.TRACE_ID;
 
@@ -27,6 +28,15 @@ import static com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants.TRA
 @Slf4j
 @Aspect
 public class LoggingAdvice {
+
+    /**
+     * Shared mapper. Constructing an ObjectMapper builds its serializer and deserializer caches, so creating
+     * one per advised call — which this aspect does for every controller, service and web client invocation —
+     * was paying that cost on every request. A configured mapper is thread safe, so one instance serves all
+     * of them. Deliberately not the injected Spring bean: keeping the default configuration this aspect
+     * already used means the log output does not change.
+     */
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final HttpServletRequest servletRequest;
 
@@ -68,17 +78,19 @@ public class LoggingAdvice {
 
     @SneakyThrows
     public Object logResponseAndHeader(ProceedingJoinPoint joinPoint, long start, String className, String methodName) {
-        ObjectMapper mapper = new ObjectMapper();
         Object result = null;
         try {
             result = joinPoint.proceed();
             MDC.put(LoggingAdviceConstants.CLASS_NAME, className);
             MDC.put(LoggingAdviceConstants.METHOD_NAME, methodName);
-            String response = mapper.writeValueAsString(result);
-            JSONParser parser = new JSONParser();
-            String resultCode = (String) (((JSONObject) ((JSONObject) parser.parse(response)).get("body")).get("code"));
-            String resultDescription = (String)(((JSONObject) ((JSONObject) parser.parse(response)).get("body")).get("message"));
-            Long statusCodeValue = (Long) ((JSONObject) parser.parse(response)).get("statusCodeValue");
+            String response = OBJECT_MAPPER.writeValueAsString(result);
+            // parse once and read all three values off the same document: this parsed the identical string
+            // three times per request
+            JSONObject parsedResponse = (JSONObject) new JSONParser().parse(response);
+            JSONObject body = parsedResponse.get("body") instanceof JSONObject ? (JSONObject) parsedResponse.get("body") : null;
+            String resultCode = Objects.nonNull(body) ? (String) body.get("code") : null;
+            String resultDescription = Objects.nonNull(body) ? (String) body.get("message") : null;
+            Long statusCodeValue = (Long) parsedResponse.get("statusCodeValue");
             long elapsedTime = System.currentTimeMillis() - start;
             log.info(LoggingAdviceConstants.REQUEST_TERMINATED, resultDescription, resultCode, statusCodeValue, elapsedTime);
             log.debug(LoggingAdviceConstants.FULL_RESPONSE, response);
@@ -118,8 +130,10 @@ public class LoggingAdvice {
             MDC.put(LoggingAdviceConstants.METHOD_NAME, methodName);
             long elapsedTime = System.currentTimeMillis() - start;
             log.info(LoggingAdviceConstants.SERVICE_TERMINATED_INFO, elapsedTime);
-            String response = new ObjectMapper().writeValueAsString(object);
-            log.debug(LoggingAdviceConstants.SERVICE_TERMINATED, response, elapsedTime);
+            // only serialize when the debug line will actually be emitted: this ran on every service call
+            if (log.isDebugEnabled()) {
+                log.debug(LoggingAdviceConstants.SERVICE_TERMINATED, OBJECT_MAPPER.writeValueAsString(object), elapsedTime);
+            }
             return object;
         } catch (BaseException ex) {
             MDC.put(LoggingAdviceConstants.CLASS_NAME, className);
@@ -154,8 +168,10 @@ public class LoggingAdvice {
             MDC.put(LoggingAdviceConstants.METHOD_NAME, methodName);
             long elapsedTime = System.currentTimeMillis() - start;
             log.info(LoggingAdviceConstants.HTTP_CLIENT_TERMINATED_INFO, elapsedTime);
-            String response = new ObjectMapper().writeValueAsString(object);
-            log.debug(LoggingAdviceConstants.HTTP_CLIENT_TERMINATED, response, elapsedTime);
+            // only serialize when the debug line will actually be emitted: this ran on every client call
+            if (log.isDebugEnabled()) {
+                log.debug(LoggingAdviceConstants.HTTP_CLIENT_TERMINATED, OBJECT_MAPPER.writeValueAsString(object), elapsedTime);
+            }
             return object;
         } catch (ClientException ex) {
             MDC.put(LoggingAdviceConstants.CLASS_NAME, className);
