@@ -47,7 +47,9 @@ public class ResourceSpecificationServiceImpl implements ResourceSpecificationSe
                         resourceSpecificationResponseDto.setDescription(resourceSpecificationDto.getDescription());
                         resourceSpecificationResponseDto.setStatus(resourceSpecificationDto.getLifecycleStatus());
                         resourceSpecificationResponseDto.setValidFor(resourceSpecificationDto.getValidFor());
-                        if (Objects.nonNull(resourceSpecificationDto.getRelatedParty())) {
+                        if (Objects.nonNull(resourceSpecificationDto.getRelatedParty()) &&
+                                !resourceSpecificationDto.getRelatedParty().isEmpty()) {
+
                             resourceSpecificationResponseDto.setRole(resourceSpecificationDto.getRelatedParty().get(0).getRole());
                         }
                         return resourceSpecificationResponseDto;
