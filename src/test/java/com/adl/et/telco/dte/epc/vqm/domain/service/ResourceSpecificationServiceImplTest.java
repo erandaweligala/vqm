@@ -114,6 +114,40 @@ class ResourceSpecificationServiceImplTest {
         // Verify that adapterClientInterface.getResourceSpecification was called
         verify(adapterClientInterface, times(1)).getResourceSpecification(anyMap(), anyMap());
     }
+
+    @Test
+    void testGetResourceSpecification_for_empty_RelatedParty() {
+        // Mocking adapterClientInterface response
+        ResourceSpecificationWrapper wrapper = new ResourceSpecificationWrapper();
+        wrapper.setTotalCount("2");
+
+        ResourceSpecificationDto resourceSpecificationDto = new ResourceSpecificationDto();
+        resourceSpecificationDto.setId("1");
+        resourceSpecificationDto.setName("Test Resource");
+        resourceSpecificationDto.setDescription("Test Description");
+        resourceSpecificationDto.setLifecycleStatus("Active");
+        resourceSpecificationDto.setRelatedParty(new ArrayList<>());
+
+        List<ResourceSpecificationDto> resourceSpecificationDtoList = new ArrayList<>();
+        resourceSpecificationDtoList.add(resourceSpecificationDto);
+
+        wrapper.setResourceSpecification(resourceSpecificationDtoList);
+        when(adapterClientInterface.getResourceSpecification(anyMap(), anyMap())).thenReturn(wrapper);
+
+        // Testing getResourceSpecification method
+        ResourceSpecificationResponse response = resourceSpecificationService.getResourceSpecification("0", "10");
+        List<ResourceSpecificationResponseDto> specifications = response.getResourceSpecifications();
+
+        // Verify the returned result
+        assertEquals(1, specifications.size());
+        assertEquals("1", specifications.get(0).getId());
+        assertEquals("Test Resource", specifications.get(0).getName());
+        assertNull(specifications.get(0).getRole());
+
+        // Verify that adapterClientInterface.getResourceSpecification was called
+        verify(adapterClientInterface, times(1)).getResourceSpecification(anyMap(), anyMap());
+    }
+
     @Test
     void testGetResourceSpecificationById() {
         // Mocking adapterClientInterface response
