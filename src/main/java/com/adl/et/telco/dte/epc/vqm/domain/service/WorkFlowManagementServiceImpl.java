@@ -6,6 +6,7 @@ import com.adl.et.telco.dte.epc.vqm.domain.boundary.WorkFlowRepository;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.work_flow_management.Process;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.work_flow_management.*;
 import com.adl.et.telco.dte.epc.vqm.domain.util.WorkFlowMappingUtils;
+import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class WorkFlowManagementServiceImpl implements WorkFlowManagementService 
         return workFlowProcessWrapper;
     }
 
+    @SneakyThrows
     public WorkFlowStepsWrapper getWorkFlowStepsById(String processId) {
 
         LOGGER.info("id={} Method execution started in getWorkFlowStepsById", processId);
@@ -59,6 +61,7 @@ public class WorkFlowManagementServiceImpl implements WorkFlowManagementService 
         return workFlowStepsWrapper;
     }
 
+    @SneakyThrows
     private Map<String, Object> getQueryParams(int offSet, int pageSize,String startDate, String endDate, String status, String workFlowType) {
 
         Map<String, Object> getQueryParams = new HashMap<>();
@@ -79,17 +82,16 @@ public class WorkFlowManagementServiceImpl implements WorkFlowManagementService 
         return getQueryParams;
     }
 
+    @SneakyThrows
     public WorkFlowByIdWrapper getWorkFlowById(Long id) {
         LOGGER.info("Fetching data for ID: {}", id);
         Optional<WorkFlowById> response = workFlowRepository.findById(id);
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Retrieved data from MongoDB: {}", response.orElse(null));
-        }
+        LOGGER.info("Retrieved data from MongoDB: {}", response.orElse(null));
 
         WorkFlowByIdWrapper workFlowByIdWrapper = new WorkFlowByIdWrapper();
         response.ifPresent(workFlowByIdWrapper::setWorkFlowDetails);
 
-        LOGGER.info("Returning WorkFlowByIdWrapper for ID: {}", id);
+        LOGGER.info("Returning WorkFlowByIdWrapper: {}", workFlowByIdWrapper);
         return  workFlowByIdWrapper;
     }
 

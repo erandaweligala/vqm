@@ -1,19 +1,17 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
-import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
-import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ResourceCandidateService;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.ResourceCandidateInfoWrapper;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.resourcecandidate.*;
+import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 @Service
@@ -36,10 +34,6 @@ public class ResourceCandidateServiceImpl implements ResourceCandidateService {
         ResourceCandidateInfoWrapper resourceCandidateInfoWrapper =
                 adapterClientInterface.getResourceCandidateInfo(new HashMap<>(), getResourceCandidateQueryParams(offset, limit));
 
-        if (Objects.isNull(resourceCandidateInfoWrapper)) {
-            throw new DomainException(ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE, ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE_CODE);
-        }
-
         ResourceCandidateInfoResponse resourceCandidateInfoResponse = new ResourceCandidateInfoResponse();
         resourceCandidateInfoResponse.setResourceCandidate(resourceCandidateInfoWrapper.getResourceCandidate());
         resourceCandidateInfoResponse.setTotalCount(Integer.parseInt(resourceCandidateInfoWrapper.getTotalCount()));
@@ -53,10 +47,6 @@ public class ResourceCandidateServiceImpl implements ResourceCandidateService {
         ResourceCandidateByIdWrapper resourceCandidateInfoWrapper =
                 adapterClientInterface.getResourceCandidateById(getResourceCandidateByIdPathParams(id),new HashMap<>());
 
-        if (Objects.isNull(resourceCandidateInfoWrapper)) {
-            throw new DomainException(ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE_BY_INFO, ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE_BY_INFO_CODE);
-        }
-
         ResourceCandidateByIdResponse resourceCandidateByIdResponse = new ResourceCandidateByIdResponse();
         resourceCandidateByIdResponse.setResourceCandidate(resourceCandidateInfoWrapper.getResourceCandidate());
 
@@ -64,13 +54,10 @@ public class ResourceCandidateServiceImpl implements ResourceCandidateService {
 
     }
 
+    @SneakyThrows
     public ResourceCandidateListBySpecResponse getResourceCandidatesList(String offset, String limit, String specName, String specId, String fields){
 
         ResourceCandidateDTOWrapper resourceCandidateDTOWrapper= adapterClientInterface.getResourceCandidatesList(new HashMap<>(), getCandidateListQueryParams(offset, limit,specName, specId, fields));
-
-        if (Objects.isNull(resourceCandidateDTOWrapper)) {
-            throw new DomainException(ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE, ErrorConstants.ERROR_GETTING_RESOURCE_CANDIDATE_CODE);
-        }
 
         ResourceCandidateListBySpecResponse resourceCandidateListBySpecResponse = new ResourceCandidateListBySpecResponse();
 
@@ -79,15 +66,16 @@ public class ResourceCandidateServiceImpl implements ResourceCandidateService {
         return resourceCandidateListBySpecResponse;
     }
 
+    @SneakyThrows
     private Map<String, Object> getCandidateListQueryParams(String offset, String limit,String name,String specId, String queryParams) {
         String decodedSpecificationName = "";
         String decodedSpecificationId ="";
         Map<String, Object> getQueryParams = new HashMap<>();
         if (Objects.nonNull(name)) {
-            decodedSpecificationName = URLDecoder.decode(name, StandardCharsets.UTF_8);
+            decodedSpecificationName = URLDecoder.decode(name, "UTF-8");
         }
         if(Objects.nonNull(specId)){
-            decodedSpecificationId = URLDecoder.decode(specId, StandardCharsets.UTF_8);
+            decodedSpecificationId = URLDecoder.decode(specId,"UTF-8");
         }
         getQueryParams.put(AppConstants.SPECID,decodedSpecificationId);
         getQueryParams.put(AppConstants.SPEC_NAME, decodedSpecificationName);

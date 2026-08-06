@@ -1,8 +1,6 @@
 package com.adl.et.telco.dte.epc.vqm.domain.service;
 
 import com.adl.et.telco.dte.epc.vqm.application.constant.AppConstants;
-import com.adl.et.telco.dte.epc.vqm.application.constant.ErrorConstants;
-import com.adl.et.telco.dte.epc.vqm.application.exception.type.DomainException;
 import com.adl.et.telco.dte.epc.vqm.application.transport.response.AttachOfferingResponse;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.AdapterClientInterface;
 import com.adl.et.telco.dte.epc.vqm.domain.boundary.ProductOfferingPriceService;
@@ -11,13 +9,13 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productofferingprice.Pri
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productofferingprice.PricePlanInfoPlanNameWrapper;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productofferingprice.PricePlanInfoResponse;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productofferingprice.PricePlanInfoResponseWrapper;
+import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -46,19 +44,15 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
      * @param id the ID of the price plan to retrieve
      * @return the PricePlanInfo object containing the retrieved price plan information
      */
+    @SneakyThrows
     public PricePlanInfo getPLAById(String id) {
         PriceLogicAlgorithm priceLogicAlgorithm = adapterClientInterface.getPLAById(Map.of("id", id), new HashMap<>());
 
         PricePlanInfo pricePlanInfo = new PricePlanInfo();
-        if (Objects.isNull(priceLogicAlgorithm)) {
-            throw new DomainException(ErrorConstants.ERROR_GETTING_PRICING_LOGIC_ALGORITHM, ErrorConstants.ERROR_GETTING_PRICING_LOGIC_ALGORITHM_CODE);
-        }
         pricePlanInfo.setId(priceLogicAlgorithm.getId());
         pricePlanInfo.setAlgoType(priceLogicAlgorithm.getAlgoType());
-        if (Objects.nonNull(priceLogicAlgorithm.getAlgorithm())) {
-            pricePlanInfo.setBasicInfo(priceLogicAlgorithm.getAlgorithm().getBasicInformation());
-            pricePlanInfo.setMatrixPrice(priceLogicAlgorithm.getAlgorithm().getMatrixPrice());
-        }
+        pricePlanInfo.setBasicInfo(priceLogicAlgorithm.getAlgorithm().getBasicInformation());
+        pricePlanInfo.setMatrixPrice(priceLogicAlgorithm.getAlgorithm().getMatrixPrice());
 
         return pricePlanInfo;
     }
@@ -84,7 +78,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
         PricePlanInformation pricePlanInformation = new PricePlanInformation();
 
         if(Objects.nonNull(productOfferingPriceById)) {
-            if(Objects.nonNull(productOfferingPriceById.getPricingLogicAlgorithm()) && !productOfferingPriceById.getPricingLogicAlgorithm().isEmpty()){
+            if(Objects.nonNull(productOfferingPriceById.getPricingLogicAlgorithm())){
                 PricingLogicAlgorithm pricingLogicAlgorithm = productOfferingPriceById.getPricingLogicAlgorithm().get(0);
                 pricePlanInformation.setTypeId(pricingLogicAlgorithm.getId());
                 pricePlanInformation.setAlgoType(pricingLogicAlgorithm.getAlgoType());
@@ -126,9 +120,6 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
         LOGGER.info("planName = {} | planId = {} | planType = {} Search Price Plan Request Started Processing", planName, planId, planType);
 
         PricePlanInfoPlanNameWrapper pricePlanInfoPlanNames = adapterClientInterface.searchPricePlan(new HashMap<>(), searchPricePlanQueryParams(offset, limit, planName, planId, planType, getPricePlanByPlanNameFields));
-        if (Objects.isNull(pricePlanInfoPlanNames)) {
-            throw new DomainException(ErrorConstants.ERROR_GETTING_PRODUCT_OFFERING_PRICE_PLAN, ErrorConstants.ERROR_GETTING_PRODUCT_OFFERING_PRICE_PLAN_CODE);
-        }
         PricePlanInfoResponseWrapper planInfoResponseWrapper = new PricePlanInfoResponseWrapper();
         planInfoResponseWrapper.setPricePlanInfo(extractPricePlanAlgorithmName(pricePlanInfoPlanNames.getPricePlanInfoPlanName()));
         planInfoResponseWrapper.setCount(Integer.parseInt(pricePlanInfoPlanNames.getTotalCount()));
@@ -138,7 +129,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
     private List<PricePlanInfoResponse> extractPricePlanAlgorithmName(List<PricePlanInfoPlanName> pricePlanInfoPlanNames) {
         List<PricePlanInfoResponse> planInfoResponseList = new ArrayList<>();
 
-        if (Objects.nonNull(pricePlanInfoPlanNames) && !pricePlanInfoPlanNames.isEmpty()) {
+        if (!pricePlanInfoPlanNames.isEmpty()) {
             planInfoResponseList = pricePlanInfoPlanNames.stream()
                     .map(rs -> {
                         PricePlanInfoResponse pricePlanInfoResponse = new PricePlanInfoResponse();
@@ -147,7 +138,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
                         pricePlanInfoResponse.setPlanType(rs.getPriceType());
                         pricePlanInfoResponse.setHref(rs.getHref());
                         pricePlanInfoResponse.setDescription(rs.getDescription());
-                        pricePlanInfoResponse.setRateType(Objects.nonNull(rs.getPricingLogicAlgorithm()) && !rs.getPricingLogicAlgorithm().isEmpty()
+                        pricePlanInfoResponse.setRateType(Objects.nonNull(rs.getPricingLogicAlgorithm())
                                 ? rs.getPricingLogicAlgorithm().get(0).getName() : null);
                         return pricePlanInfoResponse;
                     })
@@ -155,6 +146,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
         }
         return planInfoResponseList;
     }
+    @SneakyThrows
     private Map<String, Object> searchPricePlanQueryParams(String offset, String limit, String planName, String planId, String planType, String fields) {
         String decodedPlanName;
         Map<String, Object> getQueryParams = new HashMap<>();
@@ -163,7 +155,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
         getQueryParams.put(AppConstants.LIMIT, limit);
 
         if (Objects.nonNull(planName)) {
-            decodedPlanName = URLDecoder.decode(planName, StandardCharsets.UTF_8);
+            decodedPlanName = URLDecoder.decode(planName,"UTF-8");
             getQueryParams.put(AppConstants.NAME, decodedPlanName);
         }
         if (Objects.nonNull(planId)) {
@@ -183,6 +175,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
      * @param id
      * @return The PricePlanMetaData object containing the retrieved price plan metadata
      */
+    @SneakyThrows
     public List<AttachOfferingResponse> getAttachOfferingListById(String offset, String limit, String id){
 
         List<AttachOfferingList> attachOfferingListDto =  adapterClientInterface.getAttachOfferingListDto(Map.of("id", id), attachOfferingMetaDataQueryParams(offset,limit,id,getAttachOfferingListFields));
@@ -214,6 +207,7 @@ public class ProductOfferingPriceServiceImpl implements ProductOfferingPriceServ
      * @param fields fields
      * @return query parameter hashmap
      */
+    @SneakyThrows
     Map<String, Object> attachOfferingMetaDataQueryParams(String offset, String limit, String id, String fields){
         Map<String, Object> getQueryParams = new HashMap<>();
         getQueryParams.put(AppConstants.FIELDS, fields);

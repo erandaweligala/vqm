@@ -1,6 +1,5 @@
 package com.adl.et.telco.dte.epc.vqm.application.exception;
 
-import com.adl.et.telco.dte.epc.vqm.application.exception.type.BaseException;
 import com.adl.et.telco.dte.epc.vqm.application.transport.response.ErrorMessage;
 import com.adl.et.telco.dte.epc.vqm.application.utils.ResponseUtils;
 import com.fasterxml.jackson.core.exc.InputCoercionException;
@@ -9,7 +8,6 @@ import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +22,6 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.util.NestedServletException;
@@ -488,36 +485,6 @@ public class GlobalExceptionHandler {
             DATA_TYPE_MISMATCH_MESSAGE,
             "0002",
             HttpStatus.INTERNAL_SERVER_ERROR);
-    }
-
-
-    /**
-     * Catch BaseException and every application exception derived from it.
-     *
-     * <p>Without this handler these fall through to {@link #globalExceptionHandler} and the code and message
-     * the service reported are replaced by the generic ones, so the caller is told nothing about what actually
-     * failed. The status comes from the {@link org.springframework.web.bind.annotation.ResponseStatus}
-     * declared on the concrete subclass.</p>
-     *
-     * @param ex      @{@link BaseException}
-     * @param request @{@link HttpServletRequest}
-     * @return @{@link ErrorMessage}
-     */
-    @ExceptionHandler(BaseException.class)
-    public ResponseEntity<ErrorMessage> baseExceptionHandler(BaseException ex, HttpServletRequest request) {
-        LOGGER.error("BaseException : code={} | message={}", ex.getCode(), ex.getMessage(), ex);
-
-        ResponseStatus responseStatus = AnnotationUtils.findAnnotation(ex.getClass(), ResponseStatus.class);
-        HttpStatus status = Objects.nonNull(responseStatus) ? responseStatus.value() : HttpStatus.INTERNAL_SERVER_ERROR;
-        String code = Objects.nonNull(ex.getCode()) ? ex.getCode() : GLOBAL_ERROR_CODE;
-        String message = Objects.nonNull(ex.getMessage()) ? ex.getMessage() : GLOBAL_ERROR_MESSAGE;
-
-        return responseUtils.wrapErrors(
-                Collections.singletonList(ErrorField.of(code, null, message)),
-                SYSTEM_ERROR_TYPE,
-                message,
-                code,
-                status);
     }
 
 

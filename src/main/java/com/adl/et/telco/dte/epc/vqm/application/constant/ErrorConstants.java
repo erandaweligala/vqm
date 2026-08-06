@@ -53,7 +53,6 @@ public class ErrorConstants {
     public static final String ERROR_GETTING_PLACE = "Error getting place";
     public static final String ERROR_GETTING_MARKET_SEGMENT = "Error getting market segment";
     public static final String SERVICE_SPECIFICATION_NOT_FOUND = "Service Specification Not Found";
-    public static final String SERVICE_CANDIDATE_NOT_FOUND_MESSAGE = "Service Candidate Not Found";
     public static final String ERROR_GETTING_VALUE_TYPES = "Error getting value types";
 
 

@@ -9,9 +9,9 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.life_cycle_managment.Cha
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.life_cycle_managment.StatusHistoryProductOffering;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.po.ProductOfferingInfoByIdResponse;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productoffering.ProductOfferingInfo;
-import com.adl.et.telco.dte.epc.vqm.domain.service.utils.AsyncResults;
 import com.adl.et.telco.dte.epc.vqm.domain.util.OfferingMappingUtils;
 import com.adl.et.telco.dte.epc.vqm.external.repository.LocationRepositoryInterface;
+import lombok.SneakyThrows;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -19,7 +19,6 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -54,6 +53,7 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
     }
 
 
+    @SneakyThrows
     public ProductOfferingWrapper getProductOfferingList(String offset, String limit, String offeringId, String offeringName, String lifecycleStatus) {
 
         List<ProductOffering> productOfferings;
@@ -62,7 +62,7 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
             lifecycleStatus = "Reject,Active,Launch,Retire,Obsolete,Testing,Draft";
         }
         ProductOfferingDtoWrapper productOfferingsDto = adapterClientInterface.getProductOfferingsDto(new HashMap<>(), getQueryParams(offset, limit, offeringId, offeringName, lifecycleStatus, getProductOffering));
-        if (Objects.nonNull(productOfferingsDto) && Objects.nonNull(productOfferingsDto.getProductOfferingList())) {
+        if (Objects.nonNull(productOfferingsDto)) {
             productOfferings = productOfferingsDto.getProductOfferingList().stream().map(dto -> {
                 ProductOffering productOffering = new ProductOffering();
                 productOffering.setId(dto.getId());
@@ -97,6 +97,7 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
      * @param queryParams query parameters
      * @return query parameter hashmap
      */
+    @SneakyThrows
     Map<String, Object> getQueryParams(String offset, String limit, String offeringId, String offeringName, String lifecycleStatus, String queryParams) {
         String decodedOfferingName = null;
         Map<String, Object> getQueryParams = new HashMap<>();
@@ -105,7 +106,7 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
         getQueryParams.put("limit", limit);
         getQueryParams.put("offeringId", offeringId);
         if (Objects.nonNull(offeringName)) {
-            decodedOfferingName = URLDecoder.decode(offeringName, StandardCharsets.UTF_8);
+            decodedOfferingName = URLDecoder.decode(offeringName, "UTF-8");
         }
         getQueryParams.put("offeringName", decodedOfferingName);
 
@@ -116,6 +117,7 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
     }
 
     @Override
+    @SneakyThrows
     public ProductOfferingInfoByIdResponse getProductOfferingById(String id, String specId) {
         CompletableFuture<Object>[] completableFutures = asyncAdaptorInterface.supplyAll(100000L,
                 () -> adapterClientInterface.getProductOfferingById(Map.of(ID, id)),
@@ -123,13 +125,11 @@ public class ProductOfferingServiceImpl implements com.adl.et.telco.dte.epc.vqm.
                 () -> locationRepositoryInterface.findAllLocationsNative(id)
         );
 
-        ProductOfferingInfo productOffering = AsyncResults.resultOf(completableFutures[0]);
-        List<ProductTemplatesDto> productTemplatesDtos = AsyncResults.resultOf(completableFutures[1]);
+        ProductOfferingInfo productOffering = (ProductOfferingInfo) completableFutures[0].get();
+        List<ProductTemplatesDto> productTemplatesDtos = (List<ProductTemplatesDto>) completableFutures[1].get();
 
-        List<Location> locations = AsyncResults.resultOf(completableFutures[2]);
-        ProductTemplatesDto productTemplatesDto = Objects.nonNull(productTemplatesDtos)
-                ? productTemplatesDtos.stream().findFirst().orElse(null)
-                : null;
+        List<Location> locations = (List<Location>) completableFutures[2].get();
+        ProductTemplatesDto productTemplatesDto = productTemplatesDtos.stream().findFirst().orElse(null);
         List<ProductSpecAttributeTemp> productSpecCharacteristic = new ArrayList<>();
         String resourceSpecId = null;
         String serviceSpecId = null;

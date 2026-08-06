@@ -15,17 +15,8 @@ package com.adl.et.telco.dte.epc.vqm.application.exception.type;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
-/**
- * Root of the application's own error hierarchy.
- *
- * <p>Unchecked so that a service can report a domain failure without every interface between it and the
- * controller having to declare the exception — the alternative was smuggling a checked exception past the
- * compiler with {@code @SneakyThrows}, which hid the failure from readers of the signature. Handled centrally
- * by {@code GlobalExceptionHandler}, which maps it to the {@link ResponseStatus} declared on the concrete
- * subclass.</p>
- */
 @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-public class BaseException extends RuntimeException {
+public class BaseException extends Exception{
     private String code;
 
     public String getCode() {

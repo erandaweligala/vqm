@@ -10,13 +10,13 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.AttributeValues;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.ServiceSpecCharacteristic;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.ServiceSpecCharacteristicValue;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.servicespecification.*;
+import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -123,10 +123,8 @@ public class ServiceSpecificationServiceImpl implements ServiceSpecificationServ
      */
     private void serviceSpecCharacteristicValueMapping(SpecCharacteristic serviceSpecifications, List<ServiceSpecCharacteristicValue> transformedValues) {
         List<ServiceSpecCharacteristicValue> mappedValues = new ArrayList<>();
-        if (Objects.nonNull(serviceSpecifications) && Objects.nonNull(serviceSpecifications.getCharacteristicValueSpecification())) {
-            // sequential: the per-element work is a handful of field copies, so splitting it across the common
-            // ForkJoinPool costs more than it saves and steals threads from concurrent requests
-            mappedValues = serviceSpecifications.getCharacteristicValueSpecification().stream()
+        if (Objects.nonNull(serviceSpecifications)) {
+            mappedValues = serviceSpecifications.getCharacteristicValueSpecification().parallelStream()
                     .map(valueDto -> {
                         ServiceSpecCharacteristicValue value = new ServiceSpecCharacteristicValue();
                         value.setIsDefault(valueDto.getIsDefault());
@@ -148,22 +146,23 @@ public class ServiceSpecificationServiceImpl implements ServiceSpecificationServ
     }
 
     @Override
+    @SneakyThrows
     public ServiceSpecificationsResponseWrapper getServiceSpecifications(String offset, String limit,String name,String id, String fields) {
 
         ServiceSpecificationWrapper serviceSpecificationWrapper = adapterClientInterface.getServiceSpecifications(new HashMap<>(), getServiceSpecificationsQueryParams(offset, limit,name,id,fields));
 
-        if (Objects.isNull(serviceSpecificationWrapper) || Objects.isNull(serviceSpecificationWrapper.getServiceSpecification())) {
-            throw new DomainException(ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND, ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND_ERROR_CODE);
+        ServiceSpecificationsResponseWrapper responseWrapper = new ServiceSpecificationsResponseWrapper();
+         responseWrapper.setTotalCount(serviceSpecificationWrapper.getTotalCount());
+        if(Objects.nonNull(serviceSpecificationWrapper.getServiceSpecification()) ) {
+            responseWrapper.setServiceSpecifications(serviceSpecificationWrapper.getServiceSpecification()
+                    .stream()
+                    .map(this::convertToServiceSpecifications)
+                    .collect(Collectors.toList()));
+        }else {
+            throw new DomainException(ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND_ERROR_CODE, ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND);
         }
 
-        ServiceSpecificationsResponseWrapper responseWrapper = new ServiceSpecificationsResponseWrapper();
-        responseWrapper.setTotalCount(serviceSpecificationWrapper.getTotalCount());
-        responseWrapper.setServiceSpecifications(serviceSpecificationWrapper.getServiceSpecification()
-                .stream()
-                .map(this::convertToServiceSpecifications)
-                .collect(Collectors.toList()));
-
-        return responseWrapper;
+            return responseWrapper;
 
     }
 
@@ -177,12 +176,6 @@ public class ServiceSpecificationServiceImpl implements ServiceSpecificationServ
         LOGGER.info("Client call started in createServiceSpecificationServiceImpl");
         ServiceSpecificationWrapper serviceSpecificationWrapper = adapterClientInterface.getServiceSpecifications(new HashMap<>(), getServiceSpecificationsQueryParams(offset, limit, name, id, fields));
         LOGGER.info("Request completed in ServiceSpecificationServiceImpl");
-
-        if (Objects.isNull(serviceSpecificationWrapper)
-                || Objects.isNull(serviceSpecificationWrapper.getServiceSpecification())
-                || serviceSpecificationWrapper.getServiceSpecification().isEmpty()) {
-            throw new DomainException(ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND, ErrorConstants.SERVICE_SPECIFICATION_NOT_FOUND_ERROR_CODE);
-        }
 
         ServiceSpecificationByIdWrapper serviceSpecificationByIdWrapper = new ServiceSpecificationByIdWrapper();
         ServiceSpecification serviceSpecificationObject =serviceSpecificationWrapper.getServiceSpecification().get(0);
@@ -225,15 +218,16 @@ public class ServiceSpecificationServiceImpl implements ServiceSpecificationServ
 
 
 
+    @SneakyThrows
     private Map<String, Object> getServiceSpecificationsQueryParams(String offset, String limit,String name,String id, String queryParams) {
         String decodedSpecificationName = "";
         String decodedSpecificationId ="";
         Map<String, Object> getQueryParams = new HashMap<>();
         if (Objects.nonNull(name)) {
-            decodedSpecificationName = URLDecoder.decode(name, StandardCharsets.UTF_8);
+            decodedSpecificationName = URLDecoder.decode(name, "UTF-8");
         }
         if(Objects.nonNull(id)){
-            decodedSpecificationId = URLDecoder.decode(id, StandardCharsets.UTF_8);
+            decodedSpecificationId = URLDecoder.decode(id,"UTF-8");
         }
         getQueryParams.put(AppConstants.ID,decodedSpecificationId);
         getQueryParams.put(AppConstants.NAME, decodedSpecificationName);

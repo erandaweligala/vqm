@@ -8,13 +8,12 @@ import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.*;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.productoffering.ProductOfferingPrice;
 import com.adl.et.telco.dte.epc.vqm.domain.entities.dto.servicespecification.ServiceSpecification;
 import com.adl.et.telco.dte.epc.vqm.domain.meta_data.WorkFlowEntityWrapper;
-import com.adl.et.telco.dte.epc.vqm.domain.service.utils.AsyncResults;
 import com.adl.et.telco.dte.epc.vqm.external.impl.MetaDataMGtRepositoryImpl;
 import com.adl.et.telco.dte.epc.vqm.external.impl.ResourceCandidateRepositoryImpl;
 import com.adl.et.telco.dte.epc.vqm.external.repository.RelatedPartyRepositoryInterface;
 import com.adl.et.telco.dte.epc.vqm.external.repository.WorkFlowRepositoryInterface;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.SneakyThrows;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
@@ -107,6 +106,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @param limit  The limit for pagination
      * @return The MainCanvasMetaData object containing the retrieved main canvas metadata
      */
+    @SneakyThrows
     public MainCanvasMetaData getMainCanvasMetaData(String offset, String limit, String tenantId) {
 
         CompletableFuture<Object>[] completableFutures = asyncAdaptorInterface.supplyAll(getMainCanvasMetaDataTimeOut,
@@ -114,8 +114,8 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
                 () -> adapterClientInterface.getProductTemplates(new HashMap<>(), mainCanvasMetaDataQueryParams(offset, limit, getProductTemplatesFields), tenantId)
         );
 
-        List<Category> category = AsyncResults.resultOf(completableFutures[0]);
-        List<ProductTemplatesDto> productTemplatesDtos = AsyncResults.resultOf(completableFutures[1]);
+        List<Category> category = (List<Category>) completableFutures[0].get();
+        List<ProductTemplatesDto> productTemplatesDtos = (List<ProductTemplatesDto>) completableFutures[1].get();
 
         List<ProductTemplates> productTemplatesList = processProductTemplates(productTemplatesDtos);
 
@@ -146,23 +146,16 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @param limit  The limit for pagination
      * @return The PricePlanMetaData object containing the retrieved price plan metadata
      */
+    @SneakyThrows
     public RateTypeResponse getRateType(String offset, String limit, String priceType) {
 
         ProductOfferingPriceWrapper productOfferingPrice = adapterClientInterface.getProductOfferingPrice(new HashMap<>(), pricePlanMetaDataQueryParams(offset, limit, priceType));
 
-        List<ProductOfferingPrice> productOfferingPrices = Objects.nonNull(productOfferingPrice)
-                ? productOfferingPrice.getProductOfferingPrices()
-                : null;
+        List<ProductOfferingPrice> productOfferingPrices = productOfferingPrice.getProductOfferingPrices();
 
         List<ProductOfferingPriceResponse> productOfferingPriceResponseList;
 
         RateTypeResponse rateTypeResponse = new RateTypeResponse();
-
-        if (Objects.isNull(productOfferingPrices)) {
-            LOGGER.warn("No product offering price returned by the adapter in getRateType | offset={} | limit={} | priceType={}", offset, limit, priceType);
-            rateTypeResponse.setProductOfferingPrice(new ArrayList<>());
-            return rateTypeResponse;
-        }
 
         productOfferingPriceResponseList = productOfferingPrices.stream().map(rs -> {
             ProductOfferingPriceResponse productOfferingPriceResponse = new ProductOfferingPriceResponse();
@@ -189,6 +182,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @param limit  The limit for pagination
      * @return The CandidateMetaData object containing the retrieved candidate metadata
      */
+    @SneakyThrows
     public CandidateMetaData getCandidateMetaData(String offset, String limit, String serviceSpecificationIds, String resourceSpecificationId, String tenantId) {
         LOGGER.info("Method execution started in getCandidateMetaData | offset={} | limit={} | serviceSpecificationId={} | resourceSpecificationId={}", offset, limit, serviceSpecificationIds, resourceSpecificationId);
         // call service specification
@@ -215,17 +209,14 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
         );
 
 
-        List<ServiceCandidate> serviceCandidates = AsyncResults.resultOf(completableFutures[0]);
-        List<ResourceCandidate> resourceCandidates = AsyncResults.resultOf(completableFutures[1]);
+        List<ServiceCandidate> serviceCandidates = (List<ServiceCandidate>) completableFutures[0].get();
+        List<ResourceCandidate> resourceCandidates = (List<ResourceCandidate>) completableFutures[1].get();
 
 
         CandidateMetaData candidateMetaData = new CandidateMetaData();
         candidateMetaData.setServiceCandidateList(serviceCandidates);
         candidateMetaData.setResourceCandidateList(resourceCandidates);
-        LOGGER.info("Method execution completed in getCandidateMetaData | offset={} | limit={} | serviceSpecificationId={} | resourceSpecificationId={}", offset, limit, serviceSpecificationIds, resourceSpecificationId);
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Method execution completed in getCandidateMetaData | response={}", toJson(candidateMetaData));
-        }
+        LOGGER.info("Method execution completed in getCandidateMetaData | offset={} | limit={} | serviceSpecificationId={} | resourceSpecificationId={} | response={}", offset, limit, serviceSpecificationIds, resourceSpecificationId, candidateMetaData);
 
         return candidateMetaData;
     }
@@ -237,9 +228,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
                 parentsAndChildIds.add(serviceSpecification.getId());
             }
         }
-        if (Objects.nonNull(serSpecificationIds)) {
-            parentsAndChildIds.addAll(Arrays.asList(serSpecificationIds.split(DELIMITER)));
-        }
+        parentsAndChildIds.addAll(Arrays.asList(serSpecificationIds.split(",")));
         return parentsAndChildIds;
     }
 
@@ -250,6 +239,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @param limit  The limit for pagination
      * @return The ProductOfferingMetaData object containing the retrieved price plan metadata
      */
+    @SneakyThrows
     public SimpleProductOfferings getSimpleProductOfferingsMetaData(String offset, String limit) {
 
         LOGGER.info("Method execution started getSimpleProductOfferingsMetaData");
@@ -257,16 +247,14 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
 
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Method execution started getSimpleProductOfferingsMetaData |response before filter{}", toJson(productOfferingLists));
+            LOGGER.info("Method execution started getSimpleProductOfferingsMetaData |response before filter{}", objectMapper.writeValueAsString(productOfferingLists));
         }
-        List<ProductOfferingList> filteredList = Objects.isNull(productOfferingLists)
-                ? new ArrayList<>()
-                : productOfferingLists.stream()
-                .filter(offeringList -> !Boolean.TRUE.equals(offeringList.getIsBundle()) && ACTIVE.equalsIgnoreCase(offeringList.getLifecycleStatus()))
+        List<ProductOfferingList> filteredList = productOfferingLists.stream()
+                .filter(offeringList -> !offeringList.getIsBundle() && "Active".equalsIgnoreCase(offeringList.getLifecycleStatus()))
                 .collect(Collectors.toList());
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Method execution started getSimpleProductOfferingsMetaData |response{}", toJson(filteredList));
+            LOGGER.debug("Method execution started getSimpleProductOfferingsMetaData |response{}", objectMapper.writeValueAsString(filteredList));
         }
         SimpleProductOfferings simpleProductOfferings = new SimpleProductOfferings();
         simpleProductOfferings.setProductOfferingList(filteredList);
@@ -282,6 +270,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @param limit  The limit for pagination
      * @return The offerAvailabilityMetaData object containing the retrieved offer Availability metadata
      */
+    @SneakyThrows
     public OfferAvailability getOfferAvailability(String tenantId, String offset, String limit) {
 
         CompletableFuture<Object>[] completableFutures = asyncAdaptorInterface.supplyAll(getOfferAvailabilityTimeout,
@@ -291,9 +280,9 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
                 () -> offerAvailabilityMetaDataService.getMarketSegment(offset, limit)
         );
 
-        List<Place> place = AsyncResults.resultOf(completableFutures[0]);
-        List<Channel> channel = AsyncResults.resultOf(completableFutures[1]);
-        List<MarketSegment> marketSegment = AsyncResults.resultOf(completableFutures[2]);
+        List<Place> place = (List<Place>) completableFutures[0].get();
+        List<Channel> channel = (List<Channel>) completableFutures[1].get();
+        List<MarketSegment> marketSegment = (List<MarketSegment>) completableFutures[2].get();
 
 
         OfferAvailability offerAvailability = new OfferAvailability();
@@ -366,9 +355,6 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @return A list of ProductTemplates objects processed from the given ProductTemplatesDto list
      */
     private List<ProductTemplates> processProductTemplates(List<ProductTemplatesDto> productTemplatesDtos) {
-        if (Objects.isNull(productTemplatesDtos)) {
-            return new ArrayList<>();
-        }
         return productTemplatesDtos.stream()
                 .map(productTemplatesDto -> {
                     String serviceSpecificationId = (productTemplatesDto.getServiceSpecification() == null
@@ -396,19 +382,12 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @return the CatalogInfoWrapper object for the given ID
      */
 
+    @SneakyThrows
     public CatalogInfoWrapper getCatalogInfoById(String offset, String limit, String id) {
         CatalogInfoDtoWrapper catalogInfo = adapterClientInterface.getCatalogInfoDto(new HashMap<>(), catalogInfoQueryParams(offset, limit, id, getCatalogInfoFields));
-
-        CatalogInfoWrapper catalogInfoWrapper = new CatalogInfoWrapper();
-        if (Objects.isNull(catalogInfo)) {
-            LOGGER.warn("No catalog info returned by the adapter in getCatalogInfoById | id={}", id);
-            catalogInfoWrapper.setCatalogInfoList(new ArrayList<>());
-            return catalogInfoWrapper;
-        }
-
         List<CatalogInfo> catalogInfoArray = new ArrayList<>();
         if (Objects.nonNull(catalogInfo.getCatalogInfoList())) {
-            catalogInfoArray = catalogInfo.getCatalogInfoList().stream()
+            catalogInfo.getCatalogInfoList().stream()
                     .map(rs -> {
                         CatalogInfo catalogInfoResponse = new CatalogInfo();
                         catalogInfoResponse.setId(rs.getId());
@@ -421,9 +400,10 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
                         catalogInfoResponse.setDescription(rs.getDescription());
                         return catalogInfoResponse;
 
-                    }).collect(Collectors.toList());
+                    }).forEach(catalogInfoArray::add);
         }
 
+        CatalogInfoWrapper catalogInfoWrapper = new CatalogInfoWrapper();
         catalogInfoWrapper.setCatalogInfoList(catalogInfoArray);
         catalogInfoWrapper.setTotalCount(catalogInfo.getTotalCount());
         return catalogInfoWrapper;
@@ -440,6 +420,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @return query parameter hashmap
      */
 
+    @SneakyThrows
     private Map<String, Object> catalogInfoQueryParams(String offset, String limit, String id, String fields) {
         Map<String, Object> getQueryParams = new HashMap<>();
         getQueryParams.put(AppConstants.FIELDS, fields);
@@ -456,21 +437,24 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      */
 
     @Override
+    @SneakyThrows
     public List<Roles> getRoles() {
+        List<Roles> relatedPartyList = new ArrayList<>();
         List<Roles> relatedParties = relatedPartyRepositoryInterface.findAllBy();
-        if (Objects.isNull(relatedParties)) {
-            return new ArrayList<>();
+        if (Objects.nonNull(relatedParties)) {
+            relatedParties.stream()
+                    .map(data -> {
+                        Roles relatedParty = new Roles();
+                        relatedParty.setId(data.getId());
+                        relatedParty.setName(data.getName());
+                        relatedParty.setRoleType(data.getRoleType());
+                        relatedParty.setDescription(data.getDescription());
+                        relatedParty.setStatus(data.getStatus());
+                        return relatedParty;
+                    }).forEach(relatedPartyList::add);
         }
-        return relatedParties.stream()
-                .map(data -> {
-                    Roles relatedParty = new Roles();
-                    relatedParty.setId(data.getId());
-                    relatedParty.setName(data.getName());
-                    relatedParty.setRoleType(data.getRoleType());
-                    relatedParty.setDescription(data.getDescription());
-                    relatedParty.setStatus(data.getStatus());
-                    return relatedParty;
-                }).collect(Collectors.toList());
+
+        return relatedPartyList;
     }
 
     /**
@@ -479,22 +463,25 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
      * @return array list workFlowList containing the retrieved getWorkFlow metadata
      */
     @Override
+    @SneakyThrows
     public List<WorkFlow> getWorkFlow() {
+        List<WorkFlow> workFlowList = new ArrayList<>();
         List<WorkFlow> workFlows = workFlowRepositoryInterface.findAllBy();
-        if (Objects.isNull(workFlows)) {
-            return new ArrayList<>();
+        if (Objects.nonNull(workFlows)) {
+            workFlows.stream()
+                    .map(data -> {
+                        WorkFlow workFlow = new WorkFlow();
+                        workFlow.setId(data.getId());
+                        workFlow.setStatus(data.getStatus());
+                        workFlow.setWorkflowType(data.getWorkflowType());
+                        workFlow.setFedWorkFlow(data.getFedWorkFlow());
+                        workFlow.setOrderingWF(data.getOrderingWF());
+                        workFlow.setDesc(data.getDesc());
+                        return workFlow;
+                    }).forEach(workFlowList::add);
         }
-        return workFlows.stream()
-                .map(data -> {
-                    WorkFlow workFlow = new WorkFlow();
-                    workFlow.setId(data.getId());
-                    workFlow.setStatus(data.getStatus());
-                    workFlow.setWorkflowType(data.getWorkflowType());
-                    workFlow.setFedWorkFlow(data.getFedWorkFlow());
-                    workFlow.setOrderingWF(data.getOrderingWF());
-                    workFlow.setDesc(data.getDesc());
-                    return workFlow;
-                }).collect(Collectors.toList());
+
+        return workFlowList;
     }
 
 
@@ -522,6 +509,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
     }
 
 
+    @SneakyThrows
     public WorkFlowEntityWrapper getFedWorkFlows(String id, String name, String offset, String limit) {
         LOGGER.info("Method execution Started getFedWorkFlows");
         if (LOGGER.isDebugEnabled()) {
@@ -530,7 +518,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
         WorkFlowEntityWrapper fedWorkFlows = adapterClientInterface.getFedWorkFlows(id, name, offset, limit);
         LOGGER.info("Method execution completed getFedWorkFlows");
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Method execution completed getFedWorkFlows | id={} | name={} | offset={} | limit={} | fedWorkFlows={}", id, name, offset, limit, toJson(fedWorkFlows));
+            LOGGER.debug("Method execution completed getFedWorkFlows | id={} | name={} | offset={} | limit={} | fedWorkFlows={}", id, name, offset, limit, objectMapper.writeValueAsString(fedWorkFlows));
         }
         return fedWorkFlows;
     }
@@ -539,11 +527,6 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
     public MetaDataEntityWrapper getMetaDataTypes(String metaDataType, String status, String tenantId) {
 
         List<MetaDataEntity> metaDataEntityList = metaDataMGtRepositoryImpl.findByMetaDataType(metaDataType);
-
-        if (Objects.isNull(metaDataEntityList)) {
-            LOGGER.warn("No metadata entities found in getMetaDataTypes | metaDataType={}", metaDataType);
-            metaDataEntityList = new ArrayList<>();
-        }
 
         if (metaDataType != null && status == null) {
             metaDataEntityList = metaDataEntityList.stream()
@@ -574,16 +557,12 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
     }
 
 
+    @SneakyThrows
     @Override
     public AlgoTypeEntityWrapper getAlgoType(String name, String status, String tenantId) {
 
         LOGGER.info("Method execution Started getAlgoTypes");
         List<AlgoType> algoTypeEntityList = metaDataMGtRepositoryImpl.findAlgoTypes(name);
-
-        if (Objects.isNull(algoTypeEntityList)) {
-            LOGGER.warn("No algo types found in getAlgoType | name={}", name);
-            algoTypeEntityList = new ArrayList<>();
-        }
 
         if (name == null && status == null) {
             algoTypeEntityList = algoTypeEntityList.stream()
@@ -592,7 +571,7 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
         }
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Method execution completed | response ={}", toJson(algoTypeEntityList));
+            LOGGER.info("Method execution completed | response ={}", objectMapper.writeValueAsString(algoTypeEntityList));
         }
         List<AlgoTypesEntityDTO> algoDTOList = algoTypeEntityList.stream()
                 .map(this::convertToDTO)
@@ -614,22 +593,6 @@ public class MetaDataServiceImpl implements MetaDataService, MetaDataManagementS
         dto.setStatus(algoType.getStatus());
         dto.setDescription(algoType.getDescription());
         return dto;
-    }
-
-    /**
-     * Serialize a value for diagnostic logging. A logging concern must never fail the request it is
-     * describing, so a serialization failure is reported and the value's own representation is used instead.
-     *
-     * @param value value to serialize
-     * @return the JSON form of the value, or its {@code toString} form when it cannot be serialized
-     */
-    private String toJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException ex) {
-            LOGGER.warn("Unable to serialize value for logging", ex);
-            return String.valueOf(value);
-        }
     }
 
 
